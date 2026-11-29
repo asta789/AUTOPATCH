@@ -130,7 +130,7 @@ DEMO_REPORT = {
                 "passed": True,
                 "retries_used": 0,
                 "execution_time_ms": 1340,
-                "logs": "[Docker Container a83f91b] Python 3.11 Sandbox Initialized\n[Pytest] tests/test_db.py::test_valid_student PASSED\n[Pytest] tests/test_db.py::test_sqli_payload_blocked PASSED\n[Bandit] Re-scan of app/database.py: 0 issues remaining.\n[Exit Code] 0 -> Verified Safe",
+                "logs": "[Docker Container a83f91b] Python 3.11 Sandbox Initialized\n[Pytest] tests/test_db.py::test_valid_student PASSED\n[Pytest] tests/test_db.py::test_sql_injection_blocked PASSED\n[Bandit] Re-scan of app/database.py: 0 issues remaining.\n[Exit Code] 0 -> Verified Safe",
             },
             "status": "PENDING_REVIEW",
         },
@@ -171,7 +171,7 @@ DEMO_REPORT = {
                 "where": "Global variable `SECRET_KEY` in `app/config.py` on line 8.",
             },
             "original_code": 'import os\n\nDEBUG = True\nSECRET_KEY = "super_secret_123"',
-            "patched_code": 'import os\n\nDEBUG = os.getenv("FLASK_DEBUG", "False").lower() == "true"\nSECRET_KEY = os.environ.get("SECRET_KEY", os.urandom(24).hex())',
+            "patched_code": 'import os\nimport secrets\n\nDEBUG = os.getenv("FLASK_DEBUG", "False").lower() == "true"\nSECRET_KEY = os.environ.get("SECRET_KEY", secrets.token_hex(24))',
             "sandbox_verification": {
                 "passed": True,
                 "retries_used": 0,
@@ -382,12 +382,16 @@ if report:
                     st.caption("✅ AutoPatch Verified Fix")
                     st.code(issue["patched_code"], language="python")
 
-                diff_lines = "".join(
+                diff_lines = "\n".join(
                     difflib.unified_diff(
-                        issue["original_code"].splitlines(keepends=True),
-                        issue["patched_code"].splitlines(keepends=True),
-                        fromfile=f"a/{issue['file_path']}",
-                        tofile=f"b/{issue['file_path']}",
+                        issue["original_code"].splitlines(),
+                        issue["patched_code"].splitlines(),
+                        f"a/{issue['file_path']}",
+                        f"b/{issue['file_path']}",
+                        "",
+                        "",
+                        3,
+                        "",
                     )
                 )
                 with st.expander("View Git Unified Diff"):
