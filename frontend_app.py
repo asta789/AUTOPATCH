@@ -295,111 +295,117 @@ if report:
     st.markdown("<div style='height: 18px'></div>", unsafe_allow_html=True)
 
     # 2. MASTER-DETAIL WORKSPACE
-    left_col, right_col = st.columns([1.15, 2.35], gap="large")
+    if not issues:
+        st.success("✅ No security issues or bugs were detected in this repository!")
+    else:
+        if st.session_state.selected_idx >= len(issues):
+            st.session_state.selected_idx = 0
 
-    with left_col:
-        st.markdown(f"#### Verified Patches ({len(issues)})")
-        for idx, item in enumerate(issues):
-            is_selected = idx == st.session_state.selected_idx
-            status_icon = {"PENDING_REVIEW": "🟡", "PR_CREATED": "🟢", "REJECTED": "⚪"}.get(item["status"], "🟡")
-            btn_label = f"{status_icon} [{item['severity']}] {item['title']}\n\n`{item['file_path']}:{item['line_number']}` • {item['tool']}"
-            if st.button(
-                btn_label,
-                key=f"card_{item['id']}",
-                use_container_width=True,
-                type="primary" if is_selected else "secondary",
-            ):
-                st.session_state.selected_idx = idx
-                st.rerun()
+        left_col, right_col = st.columns([1.15, 2.35], gap="large")
 
-    with right_col:
-        issue = issues[st.session_state.selected_idx]
-        with st.container(border=True):
-            # Issue Header + PR Action Buttons
-            h_left, h_right = st.columns([2.2, 1.3], vertical_alignment="center")
-            with h_left:
-                st.markdown(
-                    f"<span class='sev-{issue['severity']}'>{issue['severity']}</span> &nbsp; "
-                    f"<code style='color:#94a3b8;'>{issue['tool']} • {issue['rule_code']}</code> &nbsp; "
-                    f"<code style='color:#818cf8;'>{issue['file_path']}:{issue['line_number']}</code>",
-                    unsafe_allow_html=True,
-                )
-                st.markdown(f"### {issue['title']}")
+        with left_col:
+            st.markdown(f"#### Verified Patches ({len(issues)})")
+            for idx, item in enumerate(issues):
+                is_selected = idx == st.session_state.selected_idx
+                status_icon = {"PENDING_REVIEW": "🟡", "PR_CREATED": "🟢", "REJECTED": "⚪"}.get(item["status"], "🟡")
+                btn_label = f"{status_icon} [{item['severity']}] {item['title']}\n\n`{item['file_path']}:{item['line_number']}` • {item['tool']}"
+                if st.button(
+                    btn_label,
+                    key=f"card_{item['id']}",
+                    use_container_width=True,
+                    type="primary" if is_selected else "secondary",
+                ):
+                    st.session_state.selected_idx = idx
+                    st.rerun()
 
-            with h_right:
-                if issue["status"] == "PENDING_REVIEW":
-                    b1, b2 = st.columns(2)
-                    if b1.button("✅ Approve PR", key="approve", type="primary", use_container_width=True):
-                        if st.session_state.demo_mode:
-                            issue["status"] = "PR_CREATED"
-                            issue["pr_url"] = f"{report['repo_url']}/pull/{10 + st.session_state.selected_idx}"
-                            st.toast("Pull Request created on GitHub!", icon="🚀")
-                            st.rerun()
-                        else:
-                            pr_url = client.approve_patch(report["scan_id"], issue["id"])
-                            issue["status"] = "PR_CREATED"
-                            issue["pr_url"] = pr_url
-                            st.rerun()
-
-                    if b2.button("✖ Dismiss", key="reject", use_container_width=True):
-                        if not st.session_state.demo_mode:
-                            client.reject_patch(report["scan_id"], issue["id"])
-                        issue["status"] = "REJECTED"
-                        st.rerun()
-
-                elif issue["status"] == "PR_CREATED":
-                    st.link_button("🔗 View GitHub PR", issue.get("pr_url", "#"), use_container_width=True)
-                else:
-                    st.caption("⚪ Dismissed by reviewer")
-
-            # Clean Tabbed Inspector: Explanation | Code Diff | Docker Logs
-            tab_exp, tab_diff, tab_logs = st.tabs(
-                ["💡 NLP Mentor Explanation", "🔀 Side-by-Side Code Patch", "🐳 Docker Sandbox Proof"]
-            )
-
-            with tab_exp:
-                exp = issue["explanation"]
-                c1, c2, c3 = st.columns(3)
-                c1.markdown(
-                    f'<div class="exp-box"><div class="exp-title" style="color:#818cf8;">1. What is wrong?</div><div class="exp-text">{exp["what"]}</div></div>',
-                    unsafe_allow_html=True,
-                )
-                c2.markdown(
-                    f'<div class="exp-box"><div class="exp-title" style="color:#fbbf24;">2. Why does it matter?</div><div class="exp-text">{exp["why"]}</div></div>',
-                    unsafe_allow_html=True,
-                )
-                c3.markdown(
-                    f'<div class="exp-box"><div class="exp-title" style="color:#34d399;">3. Where is it located?</div><div class="exp-text">{exp["where"]}</div></div>',
-                    unsafe_allow_html=True,
-                )
-
-            with tab_diff:
-                d1, d2 = st.columns(2)
-                with d1:
-                    st.caption("❌ Vulnerable / Buggy Code")
-                    st.code(issue["original_code"], language="python")
-                with d2:
-                    st.caption("✅ AutoPatch Verified Fix")
-                    st.code(issue["patched_code"], language="python")
-
-                diff_lines = "\n".join(
-                    difflib.unified_diff(
-                        issue["original_code"].splitlines(),
-                        issue["patched_code"].splitlines(),
-                        f"a/{issue['file_path']}",
-                        f"b/{issue['file_path']}",
-                        "",
-                        "",
-                        3,
-                        "",
+        with right_col:
+            issue = issues[st.session_state.selected_idx]
+            with st.container(border=True):
+                # Issue Header + PR Action Buttons
+                h_left, h_right = st.columns([2.2, 1.3], vertical_alignment="center")
+                with h_left:
+                    st.markdown(
+                        f"<span class='sev-{issue['severity']}'>{issue['severity']}</span> &nbsp; "
+                        f"<code style='color:#94a3b8;'>{issue['tool']} • {issue['rule_code']}</code> &nbsp; "
+                        f"<code style='color:#818cf8;'>{issue['file_path']}:{issue['line_number']}</code>",
+                        unsafe_allow_html=True,
                     )
-                )
-                with st.expander("View Git Unified Diff"):
-                    st.code(diff_lines, language="diff")
+                    st.markdown(f"### {issue['title']}")
 
-            with tab_logs:
-                sb = issue["sandbox_verification"]
-                st.caption(
-                    f"Status: **PASSED** • Agent Retries: **{sb['retries_used']}** • Execution Time: **{sb['execution_time_ms']} ms**"
+                with h_right:
+                    if issue["status"] == "PENDING_REVIEW":
+                        b1, b2 = st.columns(2)
+                        if b1.button("✅ Approve PR", key="approve", type="primary", use_container_width=True):
+                            if st.session_state.demo_mode:
+                                issue["status"] = "PR_CREATED"
+                                issue["pr_url"] = f"{report['repo_url']}/pull/{10 + st.session_state.selected_idx}"
+                                st.toast("Pull Request created on GitHub!", icon="🚀")
+                                st.rerun()
+                            else:
+                                pr_url = client.approve_patch(report["scan_id"], issue["id"])
+                                issue["status"] = "PR_CREATED"
+                                issue["pr_url"] = pr_url
+                                st.rerun()
+
+                        if b2.button("✖ Dismiss", key="reject", use_container_width=True):
+                            if not st.session_state.demo_mode:
+                                client.reject_patch(report["scan_id"], issue["id"])
+                            issue["status"] = "REJECTED"
+                            st.rerun()
+
+                    elif issue["status"] == "PR_CREATED":
+                        st.link_button("🔗 View GitHub PR", issue.get("pr_url", "#"), use_container_width=True)
+                    else:
+                        st.caption("⚪ Dismissed by reviewer")
+
+                # Clean Tabbed Inspector: Explanation | Code Diff | Docker Logs
+                tab_exp, tab_diff, tab_logs = st.tabs(
+                    ["💡 NLP Mentor Explanation", "🔀 Side-by-Side Code Patch", "🐳 Docker Sandbox Proof"]
                 )
-                st.code(sb["logs"], language="bash")
+
+                with tab_exp:
+                    exp = issue["explanation"]
+                    c1, c2, c3 = st.columns(3)
+                    c1.markdown(
+                        f'<div class="exp-box"><div class="exp-title" style="color:#818cf8;">1. What is wrong?</div><div class="exp-text">{exp["what"]}</div></div>',
+                        unsafe_allow_html=True,
+                    )
+                    c2.markdown(
+                        f'<div class="exp-box"><div class="exp-title" style="color:#fbbf24;">2. Why does it matter?</div><div class="exp-text">{exp["why"]}</div></div>',
+                        unsafe_allow_html=True,
+                    )
+                    c3.markdown(
+                        f'<div class="exp-box"><div class="exp-title" style="color:#34d399;">3. Where is it located?</div><div class="exp-text">{exp["where"]}</div></div>',
+                        unsafe_allow_html=True,
+                    )
+
+                with tab_diff:
+                    d1, d2 = st.columns(2)
+                    with d1:
+                        st.caption("❌ Vulnerable / Buggy Code")
+                        st.code(issue["original_code"], language="python")
+                    with d2:
+                        st.caption("✅ AutoPatch Verified Fix")
+                        st.code(issue["patched_code"], language="python")
+
+                    diff_lines = "\n".join(
+                        difflib.unified_diff(
+                            issue["original_code"].splitlines(),
+                            issue["patched_code"].splitlines(),
+                            f"a/{issue['file_path']}",
+                            f"b/{issue['file_path']}",
+                            "",
+                            "",
+                            3,
+                            "",
+                        )
+                    )
+                    with st.expander("View Git Unified Diff"):
+                        st.code(diff_lines, language="diff")
+
+                with tab_logs:
+                    sb = issue["sandbox_verification"]
+                    st.caption(
+                        f"Status: **PASSED** • Agent Retries: **{sb['retries_used']}** • Execution Time: **{sb['execution_time_ms']} ms**"
+                    )
+                    st.code(sb["logs"], language="bash")
